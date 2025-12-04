@@ -1,20 +1,36 @@
-# ------------ Build Stage ------------
-FROM golang:1.21-alpine AS build
+# Stage 1: builder
+FROM golang:1.25.1-alpine AS builder
+
+# install git (for go modules) and ca-certificates if needed
+RUN apk add --no-cache git ca-certificates
+
 WORKDIR /app
 
+# copy go mod files first (cache)
 COPY go.mod go.sum ./
+
+# download modules
 RUN go mod download
 
+# copy entire source
 COPY . .
 
-# Build binary from cmd/server
-RUN CGO_ENABLED=0 GOOS=linux go build -o server ./cmd/server
+# ensure we build the server binary from cmd/server
+ENV CGO_ENABLED=0 \
+    GOOS=linux \
+    GOARCH=amd64
 
-# ------------ Runtime Stage ------------
+RUN go build -o /out/server ./cmd/server
+
+# Stage 2: runtime
 FROM alpine:3.18
-WORKDIR /app
+RUN apk add --no-cache ca-certificates
 
-COPY --from=build /app/server /app/server
+# create non-root user (optional)
+RUN addgroup -S app && adduser -S -G app app
 
+COPY --from=builder /out/server /usr/local/bin/sample-service
+
+USER app
 EXPOSE 8080
-ENTRYPOINT ["/app/server"]
+ENTRYPOINT ["/usr/local/bin/sample-service"]
