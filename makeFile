@@ -1,0 +1,27 @@
+APP_NAME=sample-service
+MAIN=./cmd/server/main.go
+DOCKER_USER=techsdet
+DOCKER_REPO=$(DOCKER_USER)/$(APP_NAME)
+TAG=latest
+
+.PHONY: build run docker-build docker-push clean
+
+## Build Go binary
+build:
+	go build -o bin/$(APP_NAME) $(MAIN)
+
+## Run service locally
+run:
+	go run $(MAIN)
+
+## Build Docker image
+docker-build:
+	docker build -t $(DOCKER_REPO):$(TAG) .
+
+## Push Docker image
+docker-push:
+	docker push $(DOCKER_REPO):$(TAG)
+
+## Remove build artifacts
+clean:
+	rm -rf bin
